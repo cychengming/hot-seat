@@ -1,0 +1,71 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: hotseat-api
+  threads:
+    virtual:
+      enabled: ${HOTSEAT_THREADS_VIRTUAL:false}
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/hotseat}
+    username: ${SPRING_DATASOURCE_USERNAME:hotseat}
+    password: ${SPRING_DATASOURCE_PASSWORD:hotseat_password}
+    hikari:
+      pool-name: HotSeatHikariPool
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:10}
+      minimum-idle: 5
+      connection-timeout: ${HIKARI_CONNECTION_TIMEOUT_MS:3000}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+# Runtime Strategy Matrix (toggled across Phases 0-5 for A/B benchmarks)
+hotseat:
+  catalog:
+    read-mode: ${HOTSEAT_CATALOG_READ_MODE:jpa-naive}
+  booking:
+    strategy: ${HOTSEAT_BOOKING_STRATEGY:naive-read-modify-write}
+    tx-boundary: ${HOTSEAT_BOOKING_TX_BOUNDARY:hold-tx-during-payment}
+    hold-ttl-seconds: ${HOTSEAT_HOLD_TTL_SECONDS:300}
+  threads:
+    virtual: ${HOTSEAT_THREADS_VIRTUAL:false}
+  payment:
+    base-url: ${HOTSEAT_PAYMENT_BASE_URL:http://localhost:8081}
+    connect-timeout-ms: 2000
+    read-timeout-ms: 10000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+
+jdbc:
+  datasource-proxy:
+    logging: slf4j
+    query:
+      enable-logging: false
+
+logging:
+  level:
+    com.hotseat: INFO

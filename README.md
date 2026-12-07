@@ -1,1 +1,79 @@
-# hot-seat
+# HotSeat (`hot-seat`)
+
+An experiment-driven, 6-phase hands-on system design lab built in **Java 25 + Spring Boot** following the [System Design Blueprint](system_design_blueprint.md).
+
+> **Golden Rule:** Never add a distributed component (Redis, Kafka, read replicas, waiting room) until you first break the previous phase under load, measure where it fails, and log the baseline in `benchmarks/`.
+
+---
+
+## Phase 0 Quickstart (Naive Monolith & Failure Drills)
+
+### 1. Start Infrastructure (Postgres + Prometheus + Grafana + Jaeger)
+
+```powershell
+docker compose -f docker/docker-compose.base.yml up -d
+```
+
+Observability UIs:
+- **Grafana:** http://localhost:3000 (`admin` / `admin` — open **HotSeat — Observability & Bottlenecks** dashboard)
+- **Jaeger (Traces + SQL Spans):** http://localhost:16686
+- **Prometheus:** http://localhost:9090
+
+### 2. Build & Run Both Services (Java 25)
+
+Set `JAVA_HOME` to JDK 25 if needed:
+
+```powershell
+$env:JAVA_HOME = "D:\Program Files\Java\jdk-25.0.4.1"
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+mvn clean package -DskipTests
+```
+
+Start `mock-payment-gateway` (port `8081`) in Terminal 1:
+
+```powershell
+mvn -pl mock-payment-gateway spring-boot:run
+```
+
+Start `hotseat-api` (port `8080`) in Terminal 2:
+
+```powershell
+mvn -pl hotseat-api spring-boot:run
+```
+
+### 3. Run the 3 Phase 0 Failure Drills (k6 via Docker)
+
+**Drill 1 — Oversell Hammer** (200 VUs fighting for 50 tickets):
+
+```powershell
+.\load-tests\run-k6.ps1 -Script phase0-oversell-hammer.js
+.\load-tests\audit-invariants.ps1
+```
+
+**Drill 2 — N+1 Query Explosion** (100 RPS browsing 50 events):
+
+```powershell
+# Optional: reset pg_stat_statements before measuring
+docker exec hotseat-postgres psql -U hotseat -d hotseat -c "SELECT pg_stat_statements_reset();"
+
+.\load-tests\run-k6.ps1 -Script phase0-n-plus-1-browse.js
+.\load-tests\audit-invariants.ps1
+```
+
+Inspect a `GET /api/v1/events` trace in Jaeger (`http://localhost:16686`) to see **51 SQL spans** per HTTP request.
+
+**Drill 3 — Slow-Payment HikariCP Pool Collapse** (3000ms payment latency starves unrelated reads):
+
+```powershell
+.\load-tests\run-k6.ps1 -Script phase0-slow-payment-pool-collapse.js
+```
+
+Watch `hikaricp_connections_active`, `hikaricp_connections_pending`, and `503` errors spike in Grafana (`http://localhost:3000`).
+
+### 4. Record Baseline & Tag `phase-0`
+
+Log your observed numbers in [benchmarks/phase-0-baseline.md](benchmarks/phase-0-baseline.md) and tag the milestone:
+
+```powershell
+git tag phase-0
+```
