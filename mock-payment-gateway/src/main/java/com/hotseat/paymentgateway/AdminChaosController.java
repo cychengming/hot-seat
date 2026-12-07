@@ -4,6 +4,7 @@ import com.hotseat.paymentgateway.PaymentModels.ChaosSettings;
 import com.hotseat.paymentgateway.PaymentModels.ChaosUpdateRequest;
 import com.hotseat.paymentgateway.PaymentModels.ChargeRecord;
 import com.hotseat.paymentgateway.PaymentModels.GatewayStats;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -14,6 +15,7 @@ import java.util.Collection;
 
 @RestController
 @RequestMapping("/admin")
+@Tag(name = "2. Chaos & Admin", description = "Inject latency/errors/timeouts, inspect recorded charges, and reset state")
 public class AdminChaosController {
 
     private final PaymentGatewayService paymentGatewayService;

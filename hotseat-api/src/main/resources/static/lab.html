@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HotSeat — System Design Lab Console</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131a2e;
+      --panel-2: #19233d;
+      --border: #263354;
+      --text: #e6ecf8;
+      --muted: #93a4c4;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #22c55e;
+      --ok-bg: rgba(34, 197, 94, 0.14);
+      --fail: #ef4444;
+      --fail-bg: rgba(239, 68, 68, 0.15);
+      --warn: #f59e0b;
+      --warn-bg: rgba(245, 158, 11, 0.15);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: 0.2px;
+    }
+    .brand small {
+      color: var(--muted);
+      font-size: 0.82rem;
+      display: block;
+    }
+    .pills, .ext-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .pill {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .ext-links a {
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.82rem;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      transition: border-color 0.15s;
+    }
+    .ext-links a:hover { border-color: var(--accent); color: var(--accent); }
+
+    main {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 40px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+    }
+    @media (max-width: 1050px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .btn {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      transition: all 0.15s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: #0369a1; color: #fff; }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.18);
+      border-color: var(--fail);
+      color: #fecaca;
+    }
+    .btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.32); color: #fff; }
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border-radius: 8px;
+      margin-bottom: 14px;
+      font-size: 0.84rem;
+    }
+    .controls-bar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--muted);
+    }
+    input[type="number"], input[type="text"], select, textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+    }
+    input[type="number"] { width: 90px; }
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 78px;
+    }
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .form-row .grow { flex: 1; min-width: 220px; }
+    .mini-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .mini-grid label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+    .mini-grid input { width: 100%; }
+    .pg-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 700px) {
+      .pg-grid { grid-template-columns: 1fr; }
+    }
+    .pg-btn {
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 9px 11px;
+    }
+    .pg-btn .ep { font-family: var(--mono); font-size: 0.78rem; color: var(--accent); }
+    .pg-btn .desc { font-size: 0.75rem; color: var(--muted); }
+    .drill-list { display: flex; flex-direction: column; gap: 10px; }
+    .drill-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .drill-meta h3 {
+      margin: 0 0 3px;
+      font-size: 0.94rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .phase-tag {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(129, 140, 248, 0.18);
+      color: #c7d2fe;
+      font-family: var(--mono);
+    }
+    .script-name {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .status-badge {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .status-IDLE { background: var(--panel-2); color: var(--muted); }
+    .status-RUNNING { background: var(--warn-bg); color: var(--warn); }
+    .status-SUCCEEDED, .status-PASS { background: var(--ok-bg); color: var(--ok); }
+    .status-FAILED, .status-FAIL, .status-STOPPED { background: var(--fail-bg); color: var(--fail); }
+
+    pre.terminal {
+      margin: 0;
+      padding: 14px;
+      background: #060913;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: #cbd5e1;
+      font-family: var(--mono);
+      font-size: 0.77rem;
+      height: 340px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .kpi {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .kpi .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .kpi .value { font-family: var(--mono); font-size: 1.2rem; font-weight: 700; margin-top: 2px; }
+    .kpi.danger .value { color: var(--fail); }
+    .kpi.ok .value { color: var(--ok); }
+
+    .violation-box {
+      background: var(--fail-bg);
+      border: 1px solid var(--fail);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: #fecaca;
+      margin-bottom: 12px;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      background: var(--panel-2);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      font-size: 0.83rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      font-family: var(--mono);
+    }
+    th, td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    td.query-cell { color: #cbd5e1; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .chaos-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .chaos-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .chaos-field input[type="number"] { width: 100%; }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .preset-row .btn { font-size: 0.75rem; padding: 5px 9px; }
+    .manual-out {
+      margin-top: 10px;
+      padding: 10px;
+      background: #060913;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      max-height: 150px;
+      overflow: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div>
+        <h1>HotSeat — System Design Lab Console</h1>
+        <small>Trigger Docker k6 drills, verify invariants, and inject payment chaos</small>
+      </div>
+    </div>
+    <div class="pills" id="strategyPills"></div>
+    <div class="ext-links">
+      <a href="/swagger-ui.html" target="_blank" rel="noopener">Swagger API (:8080)</a>
+      <a href="http://localhost:8081/swagger-ui.html" target="_blank" rel="noopener">Payment Swagger (:8081)</a>
+      <a href="http://localhost:3000" target="_blank" rel="noopener">Grafana (:3000)</a>
+      <a href="http://localhost:16686" target="_blank" rel="noopener">Jaeger (:16686)</a>
+      <a href="http://localhost:9090" target="_blank" rel="noopener">Prometheus (:9090)</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT COLUMN -->
+    <div>
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>k6 Load Test Drills (via Docker)</h2>
+            <div class="muted" id="scriptsDirLabel">Loading scripts...</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn" id="resetAllBtn" onclick="resetAll()">Reset All</button>
+          </div>
+        </div>
+
+        <div class="controls-bar">
+          <label>
+            Flash Tier Qty:
+            <input type="number" id="flashTierQty" value="50" min="1" max="10000" />
+          </label>
+          <label style="cursor:pointer;">
+            <input type="checkbox" id="resetPgStats" checked />
+            Reset <code>pg_stat_statements</code> before run
+          </label>
+        </div>
+
+        <div class="drill-list" id="drillList"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Custom API Load Tester (k6 via Docker)</h2>
+            <div class="muted">Load-test any endpoint with custom VUs, duration, RPS, and <code>{{vu}}</code>/<code>{{iter}}</code>/<code>{{uuid}}</code> templates</div>
+          </div>
+          <button class="btn btn-primary" id="runCustomBtn" onclick="startCustomLoadTest()">Run Custom Load Test</button>
+        </div>
+
+        <div class="preset-row">
+          <button class="btn" onclick="applyCustomPreset('listEvents')">GET /events</button>
+          <button class="btn" onclick="applyCustomPreset('getEvent')">GET /events/{id}</button>
+          <button class="btn" onclick="applyCustomPreset('createRes')">POST /reservations</button>
+          <button class="btn" onclick="applyCustomPreset('getRes')">GET /reservations/{id}</button>
+          <button class="btn" onclick="applyCustomPreset('checkout')">POST /checkout</button>
+          <button class="btn" onclick="applyCustomPreset('webhook')">POST /webhooks/payments</button>
+        </div>
+
+        <div class="form-row">
+          <select id="custMethod" style="width:92px;">
+            <option>GET</option>
+            <option>POST</option>
+            <option>PUT</option>
+            <option>PATCH</option>
+            <option>DELETE</option>
+          </select>
+          <input type="text" id="custPath" class="grow" value="/api/v1/events/00000000-0000-0000-0000-000000000001" placeholder="/api/v1/..." />
+        </div>
+
+        <div class="mini-grid">
+          <label>VUs (1–500) <input type="number" id="custVus" value="25" min="1" max="500" /></label>
+          <label>Duration (sec) <input type="number" id="custDur" value="10" min="1" max="120" /></label>
+          <label>Target RPS (0 = max) <input type="number" id="custRps" value="0" min="0" max="2000" /></label>
+        </div>
+
+        <div class="form-row">
+          <input type="text" id="custIdemKey" class="grow" placeholder="Optional Idempotency-Key header (e.g. key-{{vu}}-{{iter}})" />
+        </div>
+
+        <textarea id="custBody" placeholder='Optional JSON body for POST/PUT (supports {{vu}}, {{iter}}, {{uuid}}, {{ts}})'></textarea>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <h2>Live k6 Output</h2>
+            <span class="status-badge status-IDLE" id="runStatusBadge">IDLE</span>
+            <span class="script-name" id="runMeta"></span>
+          </div>
+          <button class="btn btn-danger" id="stopRunBtn" onclick="stopActiveRun()" disabled>Stop Drill</button>
+        </div>
+        <pre class="terminal" id="k6Terminal">Click any "Run Drill" or "Run Custom Load Test" button above to launch k6 via Docker and stream live metrics here.</pre>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Single-API Interactive UI (Swagger / OpenAPI)</h2>
+            <div class="muted">Use Swagger UI to inspect schemas and execute any single endpoint across Phases 0–5</div>
+          </div>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <a class="btn btn-primary" style="text-decoration:none;" href="/swagger-ui.html" target="_blank" rel="noopener">Open HotSeat Swagger UI (:8080)</a>
+          <a class="btn" style="text-decoration:none;" href="http://localhost:8081/swagger-ui.html" target="_blank" rel="noopener">Open Payment Gateway Swagger UI (:8081)</a>
+          <a class="btn" style="text-decoration:none;" href="/v3/api-docs" target="_blank" rel="noopener">OpenAPI JSON</a>
+        </div>
+        <div class="info-row">
+          <span><strong>Flash Event ID</strong><br><code>00000000-0000-0000-0000-000000000001</code></span>
+          <button class="btn" onclick="copyText('00000000-0000-0000-0000-000000000001', this)">Copy</button>
+        </div>
+        <div class="info-row" style="margin-bottom:0;">
+          <span><strong>Flash VIP Floor Tier ID</strong><br><code>10000000-0000-0000-0000-000000000001</code></span>
+          <button class="btn" onclick="copyText('10000000-0000-0000-0000-000000000001', this)">Copy</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div>
+      <section class="card">
+        <div class="card-header">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <h2>Automated Invariant Audit</h2>
+            <span class="status-badge status-IDLE" id="auditBadge">PENDING</span>
+          </div>
+          <button class="btn" onclick="refreshAudit()">Run Audit</button>
+        </div>
+
+        <div class="kpi-grid" id="flashKpis">
+          <div class="kpi"><div class="label">Total</div><div class="value" id="kpiTotal">-</div></div>
+          <div class="kpi"><div class="label">Available</div><div class="value" id="kpiAvail">-</div></div>
+          <div class="kpi"><div class="label">Confirmed</div><div class="value" id="kpiConf">-</div></div>
+          <div class="kpi"><div class="label">Held</div><div class="value" id="kpiHeld">-</div></div>
+          <div class="kpi" id="kpiOversoldCard"><div class="label">Oversold</div><div class="value" id="kpiOver">-</div></div>
+        </div>
+
+        <div id="violationsContainer"></div>
+
+        <div class="info-row">
+          <span><strong>Payment-to-Order Conservation</strong><br><span class="muted" id="payNote">-</span></span>
+          <span class="status-badge status-IDLE" id="payBadge">-</span>
+        </div>
+        <div class="info-row">
+          <span><strong>Stuck Expired Holds</strong></span>
+          <span class="status-badge status-IDLE" id="stuckBadge">-</span>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div class="muted" style="margin-bottom:6px;">Top 5 SQL Queries (<code>pg_stat_statements</code>)</div>
+          <table>
+            <thead>
+              <tr><th>Calls</th><th>Total ms</th><th>Mean ms</th><th>Query</th></tr>
+            </thead>
+            <tbody id="sqlStatsBody">
+              <tr><td colspan="4" class="muted">Run audit to load SQL stats</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2>Mock Payment Gateway Chaos (:8081)</h2>
+            <div class="muted" id="payStatsLine">Loading gateway stats...</div>
+          </div>
+          <button class="btn" onclick="resetChaos()">Reset Gateway</button>
+        </div>
+
+        <div class="preset-row">
+          <button class="btn" onclick="applyPreset('healthy')">Healthy (20–50ms)</button>
+          <button class="btn" onclick="applyPreset('slow')">Slow (3000ms)</button>
+          <button class="btn" onclick="applyPreset('timeout')">25% Timeout</button>
+          <button class="btn" onclick="applyPreset('dupWebhook')">50% Dup Webhooks</button>
+          <button class="btn" onclick="applyPreset('failAfter')">Fail After Charge</button>
+        </div>
+
+        <div class="chaos-grid">
+          <label class="chaos-field">minLatencyMs <input type="number" id="cMinLat" min="0" value="20" /></label>
+          <label class="chaos-field">maxLatencyMs <input type="number" id="cMaxLat" min="0" value="50" /></label>
+          <label class="chaos-field">p99SpikeMs <input type="number" id="cP99" min="0" value="0" /></label>
+          <label class="chaos-field">error5xxRate (0–1) <input type="number" id="cErr5xx" step="0.05" min="0" max="1" value="0" /></label>
+          <label class="chaos-field">timeoutRate (0–1) <input type="number" id="cTimeout" step="0.05" min="0" max="1" value="0" /></label>
+          <label class="chaos-field">webhookDelayMs <input type="number" id="cWhDelay" min="0" value="0" /></label>
+          <label class="chaos-field">duplicateWebhookRate (0–1) <input type="number" id="cDupWh" step="0.05" min="0" max="1" value="0" /></label>
+          <label class="chaos-field" style="justify-content:center;">
+            <span style="display:flex; align-items:center; gap:6px; margin-top:16px;">
+              <input type="checkbox" id="cFailAfter" /> failAfterChargeBeforeResponse
+            </span>
+          </label>
+        </div>
+
+        <button class="btn btn-primary" onclick="saveChaos()">Apply Chaos Settings</button>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const FLASH_TIER_ID = '10000000-0000-0000-0000-000000000001';
+    let activeRunId = null;
+    let pollTimer = null;
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+        ...opts,
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+      if (!res.ok) {
+        const msg = (data && (data.detail || data.message)) || text || res.statusText;
+        throw new Error(`HTTP ${res.status}: ${msg}`);
+      }
+      return data;
+    }
+
+    async function loadState() {
+      try {
+        const state = await api('/api/v1/lab/state');
+        renderConfig(state.activeConfig);
+        renderDrills(state.drills, state.latestRun && state.latestRun.status === 'RUNNING');
+        document.getElementById('scriptsDirLabel').textContent = `Scripts directory: ${state.scriptsDir}`;
+        renderChaos(state.paymentChaos, state.paymentStats);
+
+        if (state.latestRun) {
+          renderRun(state.latestRun);
+          if (state.latestRun.status === 'RUNNING') {
+            activeRunId = state.latestRun.runId;
+            startPolling(activeRunId);
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load lab state', e);
+      }
+    }
+
+    function renderConfig(cfg) {
+      const el = document.getElementById('strategyPills');
+      el.innerHTML = [
+        `catalog=${cfg.catalogReadMode}`,
+        `booking=${cfg.bookingStrategy}`,
+        `tx=${cfg.txBoundary}`,
+        `vthreads=${cfg.virtualThreads}`,
+      ].map(s => `<span class="pill">${s}</span>`).join('');
+    }
+
+    function renderDrills(drills, isRunning) {
+      const list = document.getElementById('drillList');
+      if (!drills || drills.length === 0) {
+        list.innerHTML = '<div class="muted">No .js scripts found in load-tests/k6/</div>';
+        return;
+      }
+      list.innerHTML = drills.map(d => `
+        <div class="drill-item">
+          <div class="drill-meta">
+            <h3>${escapeHtml(d.title)} <span class="phase-tag">${escapeHtml(d.phase)}</span></h3>
+            <div class="muted">${escapeHtml(d.description)}</div>
+            <div class="script-name">${escapeHtml(d.script)}</div>
+          </div>
+          <button class="btn btn-primary" ${isRunning ? 'disabled' : ''} onclick="startDrill('${escapeHtml(d.script)}')">
+            Run Drill
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function startDrill(script) {
+      const flashTierQty = parseInt(document.getElementById('flashTierQty').value, 10) || 50;
+      const resetPgStats = document.getElementById('resetPgStats').checked;
+      try {
+        const run = await api('/api/v1/lab/runs', {
+          method: 'POST',
+          body: JSON.stringify({ script, flashTierQty, resetPgStats }),
+        });
+        activeRunId = run.runId;
+        renderRun(run);
+        setDrillsDisabled(true);
+        startPolling(run.runId);
+      } catch (e) {
+        alert('Could not start drill: ' + e.message);
+      }
+    }
+
+    function setDrillsDisabled(disabled) {
+      document.querySelectorAll('#drillList button').forEach(b => b.disabled = disabled);
+      const customBtn = document.getElementById('runCustomBtn');
+      if (customBtn) customBtn.disabled = disabled;
+      document.getElementById('stopRunBtn').disabled = !disabled;
+    }
+
+    function applyCustomPreset(preset) {
+      const eventId = '00000000-0000-0000-0000-000000000001';
+      const tierId = FLASH_TIER_ID;
+      const resId = '00000000-0000-0000-0000-000000000000';
+      const presets = {
+        listEvents: { method: 'GET', path: '/api/v1/events', vus: 30, dur: 10, rps: 50, idem: '', body: '' },
+        getEvent: { method: 'GET', path: `/api/v1/events/${eventId}`, vus: 40, dur: 10, rps: 100, idem: '', body: '' },
+        createRes: {
+          method: 'POST',
+          path: '/api/v1/reservations',
+          vus: 50,
+          dur: 5,
+          rps: 0,
+          idem: 'idem-{{vu}}-{{iter}}',
+          body: JSON.stringify({ userId: 'custom-vu-{{vu}}-{{iter}}', tierId, quantity: 1 }, null, 2),
+        },
+        getRes: { method: 'GET', path: `/api/v1/reservations/${resId}`, vus: 30, dur: 10, rps: 100, idem: '', body: '' },
+        checkout: { method: 'POST', path: `/api/v1/reservations/${resId}/checkout`, vus: 10, dur: 5, rps: 0, idem: 'pay-{{vu}}-{{iter}}', body: '' },
+        webhook: {
+          method: 'POST',
+          path: '/api/v1/webhooks/payments',
+          vus: 20,
+          dur: 8,
+          rps: 50,
+          idem: '',
+          body: JSON.stringify({
+            eventId: 'evt-{{uuid}}',
+            eventType: 'payment.succeeded',
+            chargeId: 'ch_custom_{{vu}}_{{iter}}',
+            reservationId: resId,
+            amountCents: 15000,
+            occurredAt: new Date().toISOString(),
+          }, null, 2),
+        },
+      };
+      const p = presets[preset];
+      if (!p) return;
+      document.getElementById('custMethod').value = p.method;
+      document.getElementById('custPath').value = p.path;
+      document.getElementById('custVus').value = p.vus;
+      document.getElementById('custDur').value = p.dur;
+      document.getElementById('custRps').value = p.rps;
+      document.getElementById('custIdemKey').value = p.idem;
+      document.getElementById('custBody').value = p.body;
+    }
+
+    async function startCustomLoadTest() {
+      const payload = {
+        method: document.getElementById('custMethod').value,
+        path: document.getElementById('custPath').value.trim(),
+        body: document.getElementById('custBody').value,
+        idempotencyKey: document.getElementById('custIdemKey').value.trim(),
+        vus: parseInt(document.getElementById('custVus').value, 10) || 10,
+        durationSeconds: parseInt(document.getElementById('custDur').value, 10) || 10,
+        targetRps: parseInt(document.getElementById('custRps').value, 10) || 0,
+        resetPgStats: document.getElementById('resetPgStats').checked,
+      };
+      try {
+        const run = await api('/api/v1/lab/runs/custom', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        activeRunId = run.runId;
+        renderRun(run);
+        setDrillsDisabled(true);
+        startPolling(run.runId);
+      } catch (e) {
+        alert('Could not start custom load test: ' + e.message);
+      }
+    }
+
+    function startPolling(runId) {
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(async () => {
+        try {
+          const run = await api(`/api/v1/lab/runs/${runId}`);
+          renderRun(run);
+          if (run.status !== 'RUNNING') {
+            clearInterval(pollTimer);
+            pollTimer = null;
+            activeRunId = null;
+            setDrillsDisabled(false);
+            await refreshAudit();
+            await refreshGatewayState();
+          }
+        } catch (e) {
+          console.error('Poll error', e);
+        }
+      }, 600);
+    }
+
+    function renderRun(run) {
+      const badge = document.getElementById('runStatusBadge');
+      badge.textContent = run.status;
+      badge.className = `status-badge status-${run.status}`;
+      document.getElementById('runMeta').textContent = `${run.script} (run ${run.runId}${run.exitCode !== null ? ', exit=' + run.exitCode : ''})`;
+
+      const term = document.getElementById('k6Terminal');
+      term.textContent = run.output || 'Starting Docker k6 container...';
+      term.scrollTop = term.scrollHeight;
+      document.getElementById('stopRunBtn').disabled = run.status !== 'RUNNING';
+    }
+
+    async function stopActiveRun() {
+      if (!activeRunId) return;
+      try {
+        const run = await api(`/api/v1/lab/runs/${activeRunId}/stop`, { method: 'POST' });
+        renderRun(run);
+      } catch (e) {
+        alert('Failed to stop run: ' + e.message);
+      }
+    }
+
+    async function refreshAudit() {
+      try {
+        const a = await api('/api/v1/lab/audit');
+        const badge = document.getElementById('auditBadge');
+        badge.textContent = a.passed ? 'PASS' : 'FAIL';
+        badge.className = `status-badge status-${a.passed ? 'PASS' : 'FAIL'}`;
+
+        if (a.flashTier) {
+          document.getElementById('kpiTotal').textContent = a.flashTier.totalQuantity;
+          document.getElementById('kpiAvail').textContent = a.flashTier.availableQuantity;
+          document.getElementById('kpiConf').textContent = a.flashTier.confirmedQuantity;
+          document.getElementById('kpiHeld').textContent = a.flashTier.activeHeldQuantity;
+          document.getElementById('kpiOver').textContent = a.flashTier.oversoldQuantity;
+          const overCard = document.getElementById('kpiOversoldCard');
+          overCard.className = 'kpi ' + (a.flashTier.oversoldQuantity > 0 ? 'danger' : 'ok');
+        }
+
+        const vContainer = document.getElementById('violationsContainer');
+        if (a.violations && a.violations.length > 0) {
+          vContainer.innerHTML = `<div class="violation-box"><strong>INVARIANT 1 FAILED — Oversell / Inventory Drift:</strong><br>` +
+            a.violations.map(v =>
+              `${escapeHtml(v.tierName)}: total=${v.totalQuantity}, available=${v.availableQuantity}, confirmed=${v.confirmedQuantity}, held=${v.activeHeldQuantity}, booked=${v.bookedQuantity}, oversold=${v.oversoldQuantity}`
+            ).join('<br>') + `</div>`;
+        } else {
+          vContainer.innerHTML = '';
+        }
+
+        const pc = a.paymentConservation;
+        document.getElementById('payNote').textContent = pc.available
+          ? `Gateway succeeded=${pc.gatewaySucceeded}, refunded=${pc.gatewayRefunded} | DB confirmed=${pc.dbConfirmed}, orphaned=${pc.orphanedCharges}`
+          : pc.note;
+        const payBadge = document.getElementById('payBadge');
+        payBadge.textContent = !pc.available ? 'N/A' : (pc.passed ? 'PASS' : 'FAIL');
+        payBadge.className = `status-badge status-${!pc.available ? 'IDLE' : (pc.passed ? 'PASS' : 'FAIL')}`;
+
+        const stuckBadge = document.getElementById('stuckBadge');
+        stuckBadge.textContent = a.stuckExpiredHolds === 0 ? '0 (PASS)' : `${a.stuckExpiredHolds} (FAIL)`;
+        stuckBadge.className = `status-badge status-${a.stuckExpiredHolds === 0 ? 'PASS' : 'FAIL'}`;
+
+        const tbody = document.getElementById('sqlStatsBody');
+        if (a.topQueries && a.topQueries.length > 0) {
+          tbody.innerHTML = a.topQueries.map(q => `
+            <tr>
+              <td>${q.calls}</td>
+              <td>${q.totalMs}</td>
+              <td>${q.meanMs}</td>
+              <td class="query-cell" title="${escapeHtml(q.queryPreview)}">${escapeHtml(q.queryPreview)}</td>
+            </tr>
+          `).join('');
+        } else {
+          tbody.innerHTML = '<tr><td colspan="4" class="muted">No SQL stats recorded yet</td></tr>';
+        }
+      } catch (e) {
+        console.error('Audit error', e);
+      }
+    }
+
+    function renderChaos(chaos, stats) {
+      if (chaos && !chaos.error) {
+        document.getElementById('cMinLat').value = chaos.minLatencyMs ?? 20;
+        document.getElementById('cMaxLat').value = chaos.maxLatencyMs ?? 50;
+        document.getElementById('cP99').value = chaos.p99SpikeMs ?? 0;
+        document.getElementById('cErr5xx').value = chaos.error5xxRate ?? 0;
+        document.getElementById('cTimeout').value = chaos.timeoutRate ?? 0;
+        document.getElementById('cWhDelay').value = chaos.webhookDelayMs ?? 0;
+        document.getElementById('cDupWh').value = chaos.duplicateWebhookRate ?? 0;
+        document.getElementById('cFailAfter').checked = Boolean(chaos.failAfterChargeBeforeResponse);
+      }
+      if (stats && !stats.error) {
+        document.getElementById('payStatsLine').textContent =
+          `Charges: ${stats.totalCharges} (succeeded=${stats.succeededCharges}, refunded=${stats.refundedCharges}) | 5xx=${stats.simulated5xxErrors} | timeouts=${stats.simulatedTimeouts}`;
+      } else {
+        document.getElementById('payStatsLine').textContent = 'mock-payment-gateway (:8081) unreachable';
+      }
+    }
+
+    async function refreshGatewayState() {
+      const state = await api('/api/v1/lab/state');
+      renderChaos(state.paymentChaos, state.paymentStats);
+    }
+
+    async function applyPreset(name) {
+      const presets = {
+        healthy: { minLatencyMs: 20, maxLatencyMs: 50, p99SpikeMs: 0, error5xxRate: 0, timeoutRate: 0, webhookDelayMs: 0, duplicateWebhookRate: 0, failAfterChargeBeforeResponse: false },
+        slow: { minLatencyMs: 3000, maxLatencyMs: 3200, p99SpikeMs: 0, error5xxRate: 0, timeoutRate: 0, webhookDelayMs: 0, duplicateWebhookRate: 0, failAfterChargeBeforeResponse: false },
+        timeout: { minLatencyMs: 30, maxLatencyMs: 80, p99SpikeMs: 0, error5xxRate: 0, timeoutRate: 0.25, webhookDelayMs: 0, duplicateWebhookRate: 0, failAfterChargeBeforeResponse: false },
+        dupWebhook: { minLatencyMs: 20, maxLatencyMs: 50, p99SpikeMs: 0, error5xxRate: 0, timeoutRate: 0, webhookDelayMs: 500, duplicateWebhookRate: 0.5, failAfterChargeBeforeResponse: false },
+        failAfter: { minLatencyMs: 20, maxLatencyMs: 50, p99SpikeMs: 0, error5xxRate: 0, timeoutRate: 0, webhookDelayMs: 0, duplicateWebhookRate: 0, failAfterChargeBeforeResponse: true },
+      };
+      const updated = await api('/api/v1/lab/chaos', { method: 'POST', body: JSON.stringify(presets[name]) });
+      renderChaos(updated, null);
+      await refreshGatewayState();
+    }
+
+    async function saveChaos() {
+      const payload = {
+        minLatencyMs: Number(document.getElementById('cMinLat').value),
+        maxLatencyMs: Number(document.getElementById('cMaxLat').value),
+        p99SpikeMs: Number(document.getElementById('cP99').value),
+        error5xxRate: Number(document.getElementById('cErr5xx').value),
+        timeoutRate: Number(document.getElementById('cTimeout').value),
+        webhookDelayMs: Number(document.getElementById('cWhDelay').value),
+        duplicateWebhookRate: Number(document.getElementById('cDupWh').value),
+        failAfterChargeBeforeResponse: document.getElementById('cFailAfter').checked,
+      };
+      try {
+        await api('/api/v1/lab/chaos', { method: 'POST', body: JSON.stringify(payload) });
+        await refreshGatewayState();
+      } catch (e) {
+        alert('Failed to update chaos: ' + e.message);
+      }
+    }
+
+    async function resetChaos() {
+      await applyPreset('healthy');
+    }
+
+    async function resetAll() {
+      const qty = parseInt(document.getElementById('flashTierQty').value, 10) || 50;
+      await api(`/api/v1/lab/reset?flashTierQty=${qty}&resetPgStats=true`, { method: 'POST' });
+      await refreshAudit();
+      await refreshGatewayState();
+    }
+
+    function copyText(text, btn) {
+      navigator.clipboard.writeText(text).then(() => {
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = orig; }, 1200);
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    loadState().then(refreshAudit);
+  </script>
+</body>
+</html>

@@ -29,3 +29,8 @@ management:
 logging:
   level:
     com.hotseat.paymentgateway: INFO
+
+springdoc:
+  swagger-ui:
+    tags-sorter: alpha
+    operations-sorter: alpha

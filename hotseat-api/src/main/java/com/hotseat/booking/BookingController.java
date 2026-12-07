@@ -3,6 +3,7 @@ package com.hotseat.booking;
 import com.hotseat.booking.BookingModels.CreateReservationRequest;
 import com.hotseat.booking.BookingModels.ReservationResponse;
 import com.hotseat.payment.CheckoutService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/reservations")
+@Tag(name = "2. Bookings & Checkout", description = "Hold tickets, inspect reservation state, and trigger payment checkout")
 public class BookingController {
 
     private final BookingService bookingService;

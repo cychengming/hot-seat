@@ -41,7 +41,12 @@ Start `hotseat-api` (port `8080`) in Terminal 2:
 mvn -pl hotseat-api spring-boot:run
 ```
 
-### 3. Run the 3 Phase 0 Failure Drills (k6 via Docker)
+### 3. Trigger the 3 Phase 0 Failure Drills (Lab Console UI or CLI)
+
+**Option A — Built-in Lab Console UI (Recommended):**
+Open **http://localhost:8080/lab.html** (or `http://localhost:8080/`) to launch any Dockerized k6 drill with one click, stream live k6 output, view the automated Invariant Audit (`PASS`/`FAIL`), and toggle `mock-payment-gateway` chaos settings.
+
+**Option B — PowerShell CLI (k6 via Docker):**
 
 **Drill 1 — Oversell Hammer** (200 VUs fighting for 50 tickets):
 

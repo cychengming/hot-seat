@@ -7,7 +7,8 @@ public record HotSeatProperties(
         Catalog catalog,
         Booking booking,
         Threads threads,
-        Payment payment
+        Payment payment,
+        Lab lab
 ) {
     public record Catalog(String readMode) {
     }
@@ -26,6 +27,14 @@ public record HotSeatProperties(
             String baseUrl,
             int connectTimeoutMs,
             int readTimeoutMs
+    ) {
+    }
+
+    public record Lab(
+            String k6Image,
+            String k6ScriptsDir,
+            String baseUrlFromDocker,
+            String paymentUrlFromDocker
     ) {
     }
 }

@@ -1,6 +1,7 @@
 package com.hotseat.admin;
 
 import com.hotseat.config.HotSeatProperties;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +15,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/admin")
+@Tag(name = "4. Admin & Scenario Control", description = "Inspect runtime strategy toggles and reset scenario inventory")
 public class AdminScenarioController {
 
     public static final UUID FLASH_SALE_TIER_ID = UUID.fromString("10000000-0000-0000-0000-000000000001");

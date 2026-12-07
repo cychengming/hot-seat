@@ -1,6 +1,7 @@
 package com.hotseat.catalog;
 
 import com.hotseat.catalog.CatalogModels.EventSummary;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -11,6 +12,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/events")
+@Tag(name = "1. Catalog", description = "Browse events and live tier availability")
 public class CatalogController {
 
     private final CatalogService catalogService;

@@ -28,6 +28,7 @@
         <java.version>25</java.version>
         <maven.compiler.release>25</maven.compiler.release>
         <datasource-micrometer.version>1.5.1</datasource-micrometer.version>
+        <springdoc.version>2.10.1</springdoc.version>
     </properties>
 
     <build>

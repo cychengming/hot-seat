@@ -41,6 +41,11 @@ hotseat:
     base-url: ${HOTSEAT_PAYMENT_BASE_URL:http://localhost:8081}
     connect-timeout-ms: 2000
     read-timeout-ms: 10000
+  lab:
+    k6-image: ${HOTSEAT_LAB_K6_IMAGE:grafana/k6:0.54.0}
+    k6-scripts-dir: ${HOTSEAT_LAB_K6_SCRIPTS_DIR:}
+    base-url-from-docker: ${HOTSEAT_LAB_DOCKER_BASE_URL:http://host.docker.internal:8080}
+    payment-url-from-docker: ${HOTSEAT_LAB_DOCKER_PAYMENT_URL:http://host.docker.internal:8081}
 
 management:
   endpoints:
@@ -69,3 +74,8 @@ jdbc:
 logging:
   level:
     com.hotseat: INFO
+
+springdoc:
+  swagger-ui:
+    tags-sorter: alpha
+    operations-sorter: alpha
