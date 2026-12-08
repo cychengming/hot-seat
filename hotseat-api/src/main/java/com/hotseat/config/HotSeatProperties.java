@@ -31,8 +31,10 @@ public record HotSeatProperties(
     }
 
     public record Lab(
+            String phaseTag,
             String k6Image,
             String k6ScriptsDir,
+            String benchmarksDir,
             String baseUrlFromDocker,
             String paymentUrlFromDocker
     ) {

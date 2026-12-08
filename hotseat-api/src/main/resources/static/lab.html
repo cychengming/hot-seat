@@ -361,6 +361,42 @@
       overflow: auto;
       white-space: pre-wrap;
     }
+    .full-span {
+      grid-column: 1 / -1;
+    }
+    .compare-banner {
+      background: var(--panel-2);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    @media (max-width: 900px) {
+      .compare-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .delta-good { color: var(--ok); font-weight: 700; }
+    .delta-bad { color: var(--fail); font-weight: 700; }
+    .delta-neutral { color: var(--muted); font-weight: 700; }
+    .bench-table-wrap { overflow-x: auto; }
+    .strategy-mini {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .strategy-mini span {
+      font-size: 0.7rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
   </style>
 </head>
 <body>
@@ -396,6 +432,10 @@
         </div>
 
         <div class="controls-bar">
+          <label>
+            Run Label:
+            <input type="text" id="runLabel" style="width:170px;" placeholder="e.g. phase-1 atomic-update" />
+          </label>
           <label>
             Flash Tier Qty:
             <input type="number" id="flashTierQty" value="50" min="1" max="10000" />
@@ -564,12 +604,59 @@
         <button class="btn btn-primary" onclick="saveChaos()">Apply Chaos Settings</button>
       </section>
     </div>
+
+    <!-- FULL-WIDTH BENCHMARK HISTORY & A/B COMPARISON -->
+    <section class="card full-span">
+      <div class="card-header">
+        <div>
+          <h2>Benchmark History &amp; Phase A/B Comparison</h2>
+          <div class="muted">Every completed k6 run is auto-saved to <code>benchmarks/history.jsonl</code> with latency percentiles, active strategy toggles, and Invariant Audit results. Select any 2 rows to compare.</div>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <select id="benchFilter" onchange="renderBenchmarks()">
+            <option value="__ALL__">All Drills / Endpoints</option>
+          </select>
+          <button class="btn" onclick="clearCompareSelection()">Clear Selection</button>
+          <button class="btn" onclick="loadBenchmarks()">Refresh</button>
+        </div>
+      </div>
+
+      <div id="compareContainer"></div>
+
+      <div class="bench-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Cmp</th>
+              <th>Phase / Label</th>
+              <th>Drill / Target</th>
+              <th>Active Strategy</th>
+              <th>Reqs</th>
+              <th>RPS</th>
+              <th>p50</th>
+              <th>p95</th>
+              <th>p99</th>
+              <th>Err %</th>
+              <th>Oversold</th>
+              <th>Top SQL</th>
+              <th>Audit</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="benchmarksBody">
+            <tr><td colspan="14" class="muted">Loading benchmark history...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <script>
     const FLASH_TIER_ID = '10000000-0000-0000-0000-000000000001';
     let activeRunId = null;
     let pollTimer = null;
+    let allBenchmarks = [];
+    let selectedCompareIds = [];
 
     async function api(url, opts = {}) {
       const res = await fetch(url, {
@@ -609,6 +696,7 @@
     function renderConfig(cfg) {
       const el = document.getElementById('strategyPills');
       el.innerHTML = [
+        `phase=${cfg.phaseTag || 'phase-0'}`,
         `catalog=${cfg.catalogReadMode}`,
         `booking=${cfg.bookingStrategy}`,
         `tx=${cfg.txBoundary}`,
@@ -639,10 +727,11 @@
     async function startDrill(script) {
       const flashTierQty = parseInt(document.getElementById('flashTierQty').value, 10) || 50;
       const resetPgStats = document.getElementById('resetPgStats').checked;
+      const label = document.getElementById('runLabel').value.trim();
       try {
         const run = await api('/api/v1/lab/runs', {
           method: 'POST',
-          body: JSON.stringify({ script, flashTierQty, resetPgStats }),
+          body: JSON.stringify({ script, flashTierQty, resetPgStats, label }),
         });
         activeRunId = run.runId;
         renderRun(run);
@@ -716,6 +805,7 @@
         durationSeconds: parseInt(document.getElementById('custDur').value, 10) || 10,
         targetRps: parseInt(document.getElementById('custRps').value, 10) || 0,
         resetPgStats: document.getElementById('resetPgStats').checked,
+        label: document.getElementById('runLabel').value.trim(),
       };
       try {
         const run = await api('/api/v1/lab/runs/custom', {
@@ -744,6 +834,7 @@
             setDrillsDisabled(false);
             await refreshAudit();
             await refreshGatewayState();
+            await loadBenchmarks();
           }
         } catch (e) {
           console.error('Poll error', e);
@@ -905,11 +996,157 @@
       });
     }
 
+    async function loadBenchmarks() {
+      try {
+        allBenchmarks = await api('/api/v1/lab/benchmarks');
+        const filterEl = document.getElementById('benchFilter');
+        const prev = filterEl.value;
+        const drills = [...new Set(allBenchmarks.map(b => b.drill))].sort();
+        filterEl.innerHTML = '<option value="__ALL__">All Drills / Endpoints</option>' +
+          drills.map(d => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+        if (drills.includes(prev)) filterEl.value = prev;
+        selectedCompareIds = selectedCompareIds.filter(id => allBenchmarks.some(b => b.id === id));
+        renderBenchmarks();
+      } catch (e) {
+        console.error('Failed to load benchmarks', e);
+      }
+    }
+
+    function toggleCompare(id) {
+      if (selectedCompareIds.includes(id)) {
+        selectedCompareIds = selectedCompareIds.filter(x => x !== id);
+      } else {
+        if (selectedCompareIds.length >= 2) selectedCompareIds.shift();
+        selectedCompareIds.push(id);
+      }
+      renderBenchmarks();
+    }
+
+    function clearCompareSelection() {
+      selectedCompareIds = [];
+      renderBenchmarks();
+    }
+
+    async function deleteBenchmarkRow(id) {
+      try {
+        await api(`/api/v1/lab/benchmarks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        selectedCompareIds = selectedCompareIds.filter(x => x !== id);
+        await loadBenchmarks();
+      } catch (e) {
+        alert('Delete failed: ' + e.message);
+      }
+    }
+
+    function fmtMs(val) {
+      if (val === null || val === undefined) return 'n/a';
+      return val >= 1000 ? (val / 1000).toFixed(2) + 's' : Number(val).toFixed(1) + 'ms';
+    }
+
+    function fmtDelta(a, b, higherIsBetter, unit = '') {
+      if (a === null || a === undefined || b === null || b === undefined) {
+        return '<span class="delta-neutral">n/a</span>';
+      }
+      const diff = b - a;
+      if (Math.abs(diff) < 0.001) return '<span class="delta-neutral">0 (no change)</span>';
+      const pct = a !== 0 ? ` (${diff > 0 ? '+' : ''}${((diff / Math.abs(a)) * 100).toFixed(1)}%)` : '';
+      const good = higherIsBetter ? diff > 0 : diff < 0;
+      const cls = good ? 'delta-good' : 'delta-bad';
+      return `<span class="${cls}">${diff > 0 ? '+' : ''}${diff.toFixed(1)}${unit}${pct}</span>`;
+    }
+
+    function renderCompareBanner() {
+      const container = document.getElementById('compareContainer');
+      if (selectedCompareIds.length !== 2) {
+        container.innerHTML = selectedCompareIds.length === 1
+          ? '<div class="muted" style="margin-bottom:10px;">Select 1 more run below to view side-by-side A/B deltas.</div>'
+          : '';
+        return;
+      }
+      // Order baseline (older) -> candidate (newer)
+      const pair = selectedCompareIds
+        .map(id => allBenchmarks.find(b => b.id === id))
+        .filter(Boolean)
+        .sort((x, y) => new Date(x.recordedAt) - new Date(y.recordedAt));
+      if (pair.length !== 2) { container.innerHTML = ''; return; }
+      const [base, cand] = pair;
+
+      container.innerHTML = `
+        <div class="compare-banner">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <div>
+              <strong>A/B Comparison:</strong>
+              <span class="phase-tag">${escapeHtml(base.phaseTag)} · ${escapeHtml(base.label)}</span>
+              <span class="muted">(${escapeHtml(base.bookingStrategy)} / ${escapeHtml(base.catalogReadMode)})</span>
+              &nbsp;→&nbsp;
+              <span class="phase-tag">${escapeHtml(cand.phaseTag)} · ${escapeHtml(cand.label)}</span>
+              <span class="muted">(${escapeHtml(cand.bookingStrategy)} / ${escapeHtml(cand.catalogReadMode)})</span>
+            </div>
+            <div class="muted">${escapeHtml(base.drill === cand.drill ? base.drill : base.drill + ' vs ' + cand.drill)}</div>
+          </div>
+          <div class="compare-grid">
+            <div class="kpi"><div class="label">Throughput (RPS)</div><div class="value" style="font-size:0.95rem;">${base.rps} → ${cand.rps}</div><div>${fmtDelta(base.rps, cand.rps, true)}</div></div>
+            <div class="kpi"><div class="label">p50 Latency</div><div class="value" style="font-size:0.95rem;">${fmtMs(base.p50Ms)} → ${fmtMs(cand.p50Ms)}</div><div>${fmtDelta(base.p50Ms, cand.p50Ms, false, 'ms')}</div></div>
+            <div class="kpi"><div class="label">p95 Latency</div><div class="value" style="font-size:0.95rem;">${fmtMs(base.p95Ms)} → ${fmtMs(cand.p95Ms)}</div><div>${fmtDelta(base.p95Ms, cand.p95Ms, false, 'ms')}</div></div>
+            <div class="kpi"><div class="label">Error Rate</div><div class="value" style="font-size:0.95rem;">${base.errorRatePct}% → ${cand.errorRatePct}%</div><div>${fmtDelta(base.errorRatePct, cand.errorRatePct, false, '%')}</div></div>
+            <div class="kpi"><div class="label">Oversells</div><div class="value" style="font-size:0.95rem;">${base.oversoldQuantity} → ${cand.oversoldQuantity}</div><div>${fmtDelta(base.oversoldQuantity, cand.oversoldQuantity, false)}</div></div>
+            <div class="kpi"><div class="label">Invariant Audit</div><div class="value" style="font-size:0.95rem;">${base.auditPassed ? 'PASS' : 'FAIL'} → ${cand.auditPassed ? 'PASS' : 'FAIL'}</div><div>${cand.auditPassed ? '<span class="delta-good">Verified</span>' : '<span class="delta-bad">Broken</span>'}</div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderBenchmarks() {
+      renderCompareBanner();
+      const filterVal = document.getElementById('benchFilter').value;
+      const rows = filterVal === '__ALL__'
+        ? allBenchmarks
+        : allBenchmarks.filter(b => b.drill === filterVal);
+
+      const tbody = document.getElementById('benchmarksBody');
+      if (!rows || rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="14" class="muted">No benchmark runs recorded yet. Run any k6 drill above to record one automatically.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(b => {
+        const checked = selectedCompareIds.includes(b.id) ? 'checked' : '';
+        const dt = new Date(b.recordedAt).toLocaleString();
+        return `
+          <tr>
+            <td><input type="checkbox" ${checked} onchange="toggleCompare('${escapeHtml(b.id)}')" /></td>
+            <td>
+              <div><span class="phase-tag">${escapeHtml(b.phaseTag)}</span> <strong>${escapeHtml(b.label || '')}</strong></div>
+              <div class="muted" style="font-size:0.7rem;">${escapeHtml(dt)} · ${escapeHtml(b.id)}</div>
+            </td>
+            <td style="max-width:220px; word-break:break-word;">${escapeHtml(b.drill)}</td>
+            <td>
+              <div class="strategy-mini">
+                <span>${escapeHtml(b.catalogReadMode)}</span>
+                <span>${escapeHtml(b.bookingStrategy)}</span>
+                <span>${escapeHtml(b.txBoundary)}</span>
+                <span>${b.virtualThreads ? 'vthreads' : 'platform'}</span>
+              </div>
+            </td>
+            <td>${b.totalRequests}</td>
+            <td><strong>${b.rps}</strong></td>
+            <td>${fmtMs(b.p50Ms)}</td>
+            <td>${fmtMs(b.p95Ms)}</td>
+            <td>${fmtMs(b.p99Ms)}</td>
+            <td style="color:${b.errorRatePct > 0 ? 'var(--fail)' : 'var(--ok)'}">${b.errorRatePct}%</td>
+            <td style="color:${b.oversoldQuantity > 0 ? 'var(--fail)' : 'var(--ok)'}"><strong>${b.oversoldQuantity}</strong></td>
+            <td>${b.topSqlCalls !== null && b.topSqlCalls !== undefined ? b.topSqlCalls : '-'}</td>
+            <td><span class="status-badge status-${b.auditPassed ? 'PASS' : 'FAIL'}">${b.auditPassed ? 'PASS' : 'FAIL'}</span></td>
+            <td><button class="btn" style="padding:2px 7px; font-size:0.72rem;" onclick="deleteBenchmarkRow('${escapeHtml(b.id)}')">✕</button></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    loadState().then(refreshAudit);
+    loadState().then(() => { refreshAudit(); loadBenchmarks(); });
   </script>
 </body>
 </html>

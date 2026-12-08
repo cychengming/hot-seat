@@ -20,3 +20,4 @@ dependency-reduced-pom.xml
 Thumbs.db
 *.log
 *.tmp
+benchmarks/.k6-summary/

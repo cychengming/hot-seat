@@ -2,6 +2,7 @@ package com.hotseat.lab;
 
 import com.hotseat.admin.AdminScenarioController;
 import com.hotseat.lab.LabModels.AuditReport;
+import com.hotseat.lab.LabModels.BenchmarkRecord;
 import com.hotseat.lab.LabModels.CustomRunRequest;
 import com.hotseat.lab.LabModels.LabState;
 import com.hotseat.lab.LabModels.RunSnapshot;
@@ -10,17 +11,18 @@ import io.swagger.v3.oas.annotations.Hidden;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @Controller
@@ -122,5 +124,21 @@ public class LabController {
     @ResponseBody
     public Map<String, Object> updateChaos(@RequestBody Map<String, Object> body) {
         return labService.updatePaymentChaos(body);
+    }
+
+    @GetMapping("/api/v1/lab/benchmarks")
+    @ResponseBody
+    public List<BenchmarkRecord> listBenchmarks() {
+        return labService.listBenchmarks();
+    }
+
+    @DeleteMapping("/api/v1/lab/benchmarks/{id}")
+    @ResponseBody
+    public Map<String, Object> deleteBenchmark(@PathVariable String id) {
+        boolean removed = labService.deleteBenchmark(id);
+        if (!removed) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Benchmark run not found: " + id);
+        }
+        return Map.of("deleted", true, "id", id);
     }
 }

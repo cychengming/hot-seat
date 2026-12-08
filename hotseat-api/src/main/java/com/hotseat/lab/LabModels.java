@@ -22,7 +22,8 @@ public final class LabModels {
     public record StartRunRequest(
             String script,
             Integer flashTierQty,
-            Boolean resetPgStats
+            Boolean resetPgStats,
+            String label
     ) {
     }
 
@@ -34,7 +35,8 @@ public final class LabModels {
             Integer vus,
             Integer durationSeconds,
             Integer targetRps,
-            Boolean resetPgStats
+            Boolean resetPgStats,
+            String label
     ) {
     }
 
@@ -101,6 +103,31 @@ public final class LabModels {
             int stuckExpiredHolds,
             List<SqlStatRow> topQueries,
             Instant auditedAt
+    ) {
+    }
+
+    public record BenchmarkRecord(
+            String id,
+            Instant recordedAt,
+            String phaseTag,
+            String label,
+            String drill,
+            String catalogReadMode,
+            String bookingStrategy,
+            String txBoundary,
+            boolean virtualThreads,
+            long totalRequests,
+            double rps,
+            double p50Ms,
+            double p95Ms,
+            Double p99Ms,
+            double avgMs,
+            double maxMs,
+            double errorRatePct,
+            int oversoldQuantity,
+            int orphanedCharges,
+            boolean auditPassed,
+            Long topSqlCalls
     ) {
     }
 

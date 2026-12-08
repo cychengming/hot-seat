@@ -42,8 +42,10 @@ hotseat:
     connect-timeout-ms: 2000
     read-timeout-ms: 10000
   lab:
+    phase-tag: ${HOTSEAT_PHASE_TAG:phase-0}
     k6-image: ${HOTSEAT_LAB_K6_IMAGE:grafana/k6:0.54.0}
     k6-scripts-dir: ${HOTSEAT_LAB_K6_SCRIPTS_DIR:}
+    benchmarks-dir: ${HOTSEAT_LAB_BENCHMARKS_DIR:}
     base-url-from-docker: ${HOTSEAT_LAB_DOCKER_BASE_URL:http://host.docker.internal:8080}
     payment-url-from-docker: ${HOTSEAT_LAB_DOCKER_PAYMENT_URL:http://host.docker.internal:8081}
 
