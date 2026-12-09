@@ -2,8 +2,8 @@ package com.hotseat.booking;
 
 import com.hotseat.booking.BookingModels.CreateReservationRequest;
 import com.hotseat.booking.BookingModels.ReservationResponse;
-import com.hotseat.config.HotSeatProperties;
 import com.hotseat.config.NotFoundException;
+import com.hotseat.config.RuntimeStrategyManager;
 import com.hotseat.config.SoldOutException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -25,11 +25,11 @@ import java.util.UUID;
 public class NaiveReadModifyWriteBookingStrategy implements BookingStrategy {
 
     private final JdbcClient jdbcClient;
-    private final HotSeatProperties properties;
+    private final RuntimeStrategyManager strategyManager;
 
-    public NaiveReadModifyWriteBookingStrategy(JdbcClient jdbcClient, HotSeatProperties properties) {
+    public NaiveReadModifyWriteBookingStrategy(JdbcClient jdbcClient, RuntimeStrategyManager strategyManager) {
         this.jdbcClient = jdbcClient;
-        this.properties = properties;
+        this.strategyManager = strategyManager;
     }
 
     @Override
@@ -57,7 +57,7 @@ public class NaiveReadModifyWriteBookingStrategy implements BookingStrategy {
 
         UUID reservationId = UUID.randomUUID();
         Instant now = Instant.now();
-        Instant expiresAt = now.plusSeconds(properties.booking().holdTtlSeconds());
+        Instant expiresAt = now.plusSeconds(strategyManager.holdTtlSeconds());
 
         // Insert reservation first — creates a realistic read->write window before the naive UPDATE
         jdbcClient.sql("""

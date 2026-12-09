@@ -75,10 +75,19 @@ Inspect a `GET /api/v1/events` trace in Jaeger (`http://localhost:16686`) to see
 
 Watch `hikaricp_connections_active`, `hikaricp_connections_pending`, and `503` errors spike in Grafana (`http://localhost:3000`).
 
-### 4. Record Baseline & Tag `phase-0`
+### 4. Phase 1: Live Strategy Matrix & A/B Benchmarking
 
-Log your observed numbers in [benchmarks/phase-0-baseline.md](benchmarks/phase-0-baseline.md) and tag the milestone:
+In Phase 1, you can toggle strategies live in the **Lab Console (`http://localhost:8080/lab.html`)** or via `POST /api/v1/admin/config`:
+- **Catalog reads:** `jpa-naive` vs `jpa-fetch-join` vs `jdbc`
+- **Booking concurrency:** `naive-read-modify-write` vs `jpa-optimistic` vs `jdbc-pessimistic` vs `jdbc-atomic-update`
+- **Transaction boundary:** `hold-tx-during-payment` vs `split-tx-with-hold`
+- **Java 25 Virtual Threads (startup env var):** `HOTSEAT_THREADS_VIRTUAL=true` or `false`
 
-```powershell
-git tag phase-0
-```
+Phase 1 drills (`load-tests/k6/`):
+- `phase1-concurrency-500vu.js` — 500 concurrent VUs fighting for 100 seats (0 oversells)
+- `phase1-idempotent-timeout-retries.js` — 25% payment gateway timeout rate with client retries (0 double charges)
+
+Recorded baselines & A/B comparisons:
+- [benchmarks/phase-0-baseline.md](benchmarks/phase-0-baseline.md)
+- [benchmarks/phase-1-concurrency.md](benchmarks/phase-1-concurrency.md)
+- [benchmarks/history.jsonl](benchmarks/history.jsonl) (auto-recorded by the Lab Console)

@@ -88,5 +88,19 @@ export function runBrowse() {
 }
 
 export function teardown() {
-  http.post(`${PAYMENT_URL}/admin/reset`);
+  // Restore healthy latency without clearing recorded charges so post-run invariant audit can verify conservation
+  http.post(
+    `${PAYMENT_URL}/admin/chaos`,
+    JSON.stringify({
+      minLatencyMs: 20,
+      maxLatencyMs: 50,
+      p99SpikeMs: 0,
+      timeoutRate: 0.0,
+      error5xxRate: 0.0,
+      webhookDelayMs: 0,
+      duplicateWebhookRate: 0.0,
+      failAfterChargeBeforeResponse: false,
+    }),
+    { headers: { 'Content-Type': 'application/json' } }
+  );
 }

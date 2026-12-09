@@ -7,6 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 import java.util.UUID;
 
@@ -33,7 +34,8 @@ public class TicketTierEntity {
     @Column(name = "available_quantity", nullable = false)
     private int availableQuantity;
 
-    // Phase 0: intentionally NOT annotated with @Version yet (added in Phase 1 for jpa-optimistic)
+    // Phase 1: optimistic locking version checked on JPA flush/update
+    @Version
     @Column(nullable = false)
     private long version;
 

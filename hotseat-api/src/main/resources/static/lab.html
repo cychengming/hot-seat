@@ -418,6 +418,51 @@
   </header>
 
   <main>
+    <!-- FULL-WIDTH RUNTIME STRATEGY TOGGLES (LIVE A/B SWITCHER) -->
+    <section class="card full-span" style="margin-bottom:0;">
+      <div class="card-header" style="margin-bottom:10px;">
+        <div>
+          <h2>Live Runtime Strategy Matrix (A/B Benchmarking)</h2>
+          <div class="muted">Switch catalog read mode, booking lock strategy, transaction boundary, or hold TTL live without restarting the JVM</div>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="sweepExpiredHolds()">Sweep Expired Holds</button>
+          <button class="btn btn-primary" onclick="applyRuntimeStrategy()">Apply Strategy</button>
+        </div>
+      </div>
+      <div class="controls-bar" style="margin-bottom:0;">
+        <label>
+          Catalog Read:
+          <select id="selCatalogMode">
+            <option value="jpa-naive">jpa-naive (N+1)</option>
+            <option value="jpa-fetch-join">jpa-fetch-join</option>
+            <option value="jdbc">jdbc (single query)</option>
+          </select>
+        </label>
+        <label>
+          Booking Strategy:
+          <select id="selBookingStrategy">
+            <option value="naive-read-modify-write">naive-read-modify-write</option>
+            <option value="jpa-optimistic">jpa-optimistic (@Version)</option>
+            <option value="jdbc-pessimistic">jdbc-pessimistic (FOR UPDATE)</option>
+            <option value="jdbc-atomic-update">jdbc-atomic-update</option>
+          </select>
+        </label>
+        <label>
+          TX Boundary:
+          <select id="selTxBoundary">
+            <option value="hold-tx-during-payment">hold-tx-during-payment</option>
+            <option value="split-tx-with-hold">split-tx-with-hold</option>
+          </select>
+        </label>
+        <label>
+          Hold TTL (s):
+          <input type="number" id="inpHoldTtl" value="300" min="2" max="3600" style="width:76px;" />
+        </label>
+        <span class="muted" id="strategySaveMsg"></span>
+      </div>
+    </section>
+
     <!-- LEFT COLUMN -->
     <div>
       <section class="card">
@@ -696,12 +741,54 @@
     function renderConfig(cfg) {
       const el = document.getElementById('strategyPills');
       el.innerHTML = [
-        `phase=${cfg.phaseTag || 'phase-0'}`,
+        `phase=${cfg.phaseTag || 'phase-1'}`,
         `catalog=${cfg.catalogReadMode}`,
         `booking=${cfg.bookingStrategy}`,
         `tx=${cfg.txBoundary}`,
         `vthreads=${cfg.virtualThreads}`,
       ].map(s => `<span class="pill">${s}</span>`).join('');
+
+      const selCat = document.getElementById('selCatalogMode');
+      const selBook = document.getElementById('selBookingStrategy');
+      const selTx = document.getElementById('selTxBoundary');
+      const inpTtl = document.getElementById('inpHoldTtl');
+      if (selCat && cfg.catalogReadMode) selCat.value = cfg.catalogReadMode;
+      if (selBook && cfg.bookingStrategy) selBook.value = cfg.bookingStrategy;
+      if (selTx && cfg.txBoundary) selTx.value = cfg.txBoundary;
+      if (inpTtl && cfg.holdTtlSeconds) inpTtl.value = cfg.holdTtlSeconds;
+    }
+
+    async function applyRuntimeStrategy() {
+      const payload = {
+        catalogReadMode: document.getElementById('selCatalogMode').value,
+        bookingStrategy: document.getElementById('selBookingStrategy').value,
+        txBoundary: document.getElementById('selTxBoundary').value,
+        holdTtlSeconds: parseInt(document.getElementById('inpHoldTtl').value, 10) || 300,
+      };
+      const msg = document.getElementById('strategySaveMsg');
+      try {
+        const updated = await api('/api/v1/admin/config', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        renderConfig(updated);
+        msg.textContent = 'Applied!';
+        setTimeout(() => { msg.textContent = ''; }, 2000);
+      } catch (e) {
+        alert('Failed to update strategy: ' + e.message);
+      }
+    }
+
+    async function sweepExpiredHolds() {
+      const msg = document.getElementById('strategySaveMsg');
+      try {
+        const res = await api('/api/v1/admin/sweep-expired', { method: 'POST' });
+        msg.textContent = `Swept ${res.expiredReleased} expired hold(s)`;
+        await refreshAudit();
+        setTimeout(() => { msg.textContent = ''; }, 3000);
+      } catch (e) {
+        alert('Sweep failed: ' + e.message);
+      }
     }
 
     function renderDrills(drills, isRunning) {

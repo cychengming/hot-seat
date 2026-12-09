@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hotseat.admin.AdminScenarioController;
 import com.hotseat.config.HotSeatProperties;
+import com.hotseat.config.RuntimeStrategyManager;
 import com.hotseat.lab.LabModels.AuditReport;
 import com.hotseat.lab.LabModels.BenchmarkRecord;
 import com.hotseat.lab.LabModels.CustomRunRequest;
@@ -76,10 +77,23 @@ public class LabService {
                     "Phase 0",
                     "Injects 3000ms payment latency + 20 checkout VUs + 10 unrelated browse VUs to saturate HikariCP.",
                     false
+            ),
+            "phase1-concurrency-500vu.js", new DrillMeta(
+                    "Drill 4: 500-VU Concurrency Torture Test",
+                    "Phase 1",
+                    "500 concurrent VUs fighting for 100 tickets — benchmark jpa-optimistic vs jdbc-pessimistic vs jdbc-atomic-update (0 oversells).",
+                    true
+            ),
+            "phase1-idempotent-timeout-retries.js", new DrillMeta(
+                    "Drill 5: Idempotent Timeout Retries (25% Timeout)",
+                    "Phase 1",
+                    "40 VUs send duplicate holds & retry timed-out checkouts with identical Idempotency-Keys (0 double charges, 0 orphaned charges).",
+                    false
             )
     );
 
     private final HotSeatProperties properties;
+    private final RuntimeStrategyManager strategyManager;
     private final JdbcClient jdbcClient;
     private final ObjectMapper objectMapper;
     private final RestClient paymentAdminClient;
@@ -88,8 +102,14 @@ public class LabService {
     private final AtomicReference<String> latestRunId = new AtomicReference<>();
     private final Object historyFileLock = new Object();
 
-    public LabService(HotSeatProperties properties, JdbcClient jdbcClient, ObjectMapper objectMapper) {
+    public LabService(
+            HotSeatProperties properties,
+            RuntimeStrategyManager strategyManager,
+            JdbcClient jdbcClient,
+            ObjectMapper objectMapper
+    ) {
         this.properties = properties;
+        this.strategyManager = strategyManager;
         this.jdbcClient = jdbcClient;
         this.objectMapper = objectMapper;
 
@@ -107,13 +127,7 @@ public class LabService {
 
     public LabState getState() {
         Path scriptsDir = resolveScriptsDir();
-        Map<String, Object> activeConfig = new LinkedHashMap<>();
-        activeConfig.put("phaseTag", currentPhaseTag());
-        activeConfig.put("catalogReadMode", properties.catalog().readMode());
-        activeConfig.put("bookingStrategy", properties.booking().strategy());
-        activeConfig.put("txBoundary", properties.booking().txBoundary());
-        activeConfig.put("holdTtlSeconds", properties.booking().holdTtlSeconds());
-        activeConfig.put("virtualThreads", properties.threads().virtual());
+        Map<String, Object> activeConfig = strategyManager.snapshot();
 
         RunSnapshot latest = null;
         String latestId = latestRunId.get();
@@ -748,13 +762,13 @@ public class LabService {
             BenchmarkRecord record = new BenchmarkRecord(
                     run.runId,
                     Instant.now(),
-                    currentPhaseTag(),
+                    strategyManager.phaseTag(),
                     cleanLabel,
                     run.script,
-                    properties.catalog().readMode(),
-                    properties.booking().strategy(),
-                    properties.booking().txBoundary(),
-                    properties.threads().virtual(),
+                    strategyManager.catalogReadMode(),
+                    strategyManager.bookingStrategy(),
+                    strategyManager.txBoundary(),
+                    strategyManager.virtualThreads(),
                     totalRequests,
                     rps,
                     p50Ms,
@@ -800,9 +814,7 @@ public class LabService {
     }
 
     private String currentPhaseTag() {
-        return (properties.lab() != null && properties.lab().phaseTag() != null && !properties.lab().phaseTag().isBlank())
-                ? properties.lab().phaseTag()
-                : "phase-0";
+        return strategyManager.phaseTag();
     }
 
     private Path resolveBenchmarksDir() {

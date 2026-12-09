@@ -1,42 +1,66 @@
 package com.hotseat.admin;
 
-import com.hotseat.config.HotSeatProperties;
+import com.hotseat.booking.HoldExpirySweeper;
+import com.hotseat.config.RuntimeStrategyManager;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/admin")
-@Tag(name = "4. Admin & Scenario Control", description = "Inspect runtime strategy toggles and reset scenario inventory")
+@Tag(name = "4. Admin & Scenario Control", description = "Inspect/switch runtime strategy toggles, sweep expired holds, and reset scenario inventory")
 public class AdminScenarioController {
 
     public static final UUID FLASH_SALE_TIER_ID = UUID.fromString("10000000-0000-0000-0000-000000000001");
 
     private final JdbcClient jdbcClient;
-    private final HotSeatProperties properties;
+    private final RuntimeStrategyManager strategyManager;
+    private final HoldExpirySweeper holdExpirySweeper;
 
-    public AdminScenarioController(JdbcClient jdbcClient, HotSeatProperties properties) {
+    public AdminScenarioController(
+            JdbcClient jdbcClient,
+            RuntimeStrategyManager strategyManager,
+            HoldExpirySweeper holdExpirySweeper
+    ) {
         this.jdbcClient = jdbcClient;
-        this.properties = properties;
+        this.strategyManager = strategyManager;
+        this.holdExpirySweeper = holdExpirySweeper;
     }
 
     @GetMapping("/config")
     public Map<String, Object> activeConfig() {
-        return Map.of(
-                "catalogReadMode", properties.catalog().readMode(),
-                "bookingStrategy", properties.booking().strategy(),
-                "txBoundary", properties.booking().txBoundary(),
-                "holdTtlSeconds", properties.booking().holdTtlSeconds(),
-                "virtualThreads", properties.threads().virtual()
-        );
+        return strategyManager.snapshot();
+    }
+
+    @PostMapping("/config")
+    public Map<String, Object> updateConfig(@RequestBody StrategyUpdateRequest request) {
+        try {
+            return strategyManager.update(
+                    request.catalogReadMode(),
+                    request.bookingStrategy(),
+                    request.txBoundary(),
+                    request.holdTtlSeconds()
+            );
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
+        }
+    }
+
+    @PostMapping("/sweep-expired")
+    public Map<String, Object> sweepExpired() {
+        int expired = holdExpirySweeper.sweepExpiredHolds();
+        return Map.of("expiredReleased", expired);
     }
 
     /**
@@ -64,5 +88,13 @@ public class AdminScenarioController {
                 "flashTierId", FLASH_SALE_TIER_ID,
                 "flashTierQty", flashTierQty
         );
+    }
+
+    public record StrategyUpdateRequest(
+            String catalogReadMode,
+            String bookingStrategy,
+            String txBoundary,
+            Long holdTtlSeconds
+    ) {
     }
 }

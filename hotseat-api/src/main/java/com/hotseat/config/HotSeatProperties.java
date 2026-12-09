@@ -16,7 +16,8 @@ public record HotSeatProperties(
     public record Booking(
             String strategy,
             String txBoundary,
-            long holdTtlSeconds
+            long holdTtlSeconds,
+            long sweeperIntervalMs
     ) {
     }
 

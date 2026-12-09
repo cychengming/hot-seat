@@ -30,19 +30,20 @@ spring:
 # Runtime Strategy Matrix (toggled across Phases 0-5 for A/B benchmarks)
 hotseat:
   catalog:
-    read-mode: ${HOTSEAT_CATALOG_READ_MODE:jpa-naive}
+    read-mode: ${HOTSEAT_CATALOG_READ_MODE:jdbc}
   booking:
-    strategy: ${HOTSEAT_BOOKING_STRATEGY:naive-read-modify-write}
-    tx-boundary: ${HOTSEAT_BOOKING_TX_BOUNDARY:hold-tx-during-payment}
+    strategy: ${HOTSEAT_BOOKING_STRATEGY:jdbc-atomic-update}
+    tx-boundary: ${HOTSEAT_BOOKING_TX_BOUNDARY:split-tx-with-hold}
     hold-ttl-seconds: ${HOTSEAT_HOLD_TTL_SECONDS:300}
+    sweeper-interval-ms: ${HOTSEAT_SWEEPER_INTERVAL_MS:5000}
   threads:
     virtual: ${HOTSEAT_THREADS_VIRTUAL:false}
   payment:
     base-url: ${HOTSEAT_PAYMENT_BASE_URL:http://localhost:8081}
     connect-timeout-ms: 2000
-    read-timeout-ms: 10000
+    read-timeout-ms: ${HOTSEAT_PAYMENT_READ_TIMEOUT_MS:5000}
   lab:
-    phase-tag: ${HOTSEAT_PHASE_TAG:phase-0}
+    phase-tag: ${HOTSEAT_PHASE_TAG:phase-1}
     k6-image: ${HOTSEAT_LAB_K6_IMAGE:grafana/k6:0.54.0}
     k6-scripts-dir: ${HOTSEAT_LAB_K6_SCRIPTS_DIR:}
     benchmarks-dir: ${HOTSEAT_LAB_BENCHMARKS_DIR:}

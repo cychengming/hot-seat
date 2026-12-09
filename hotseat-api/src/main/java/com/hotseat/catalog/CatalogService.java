@@ -1,8 +1,8 @@
 package com.hotseat.catalog;
 
 import com.hotseat.catalog.CatalogModels.EventSummary;
-import com.hotseat.config.HotSeatProperties;
 import com.hotseat.config.NotFoundException;
+import com.hotseat.config.RuntimeStrategyManager;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,11 +14,11 @@ import java.util.stream.Collectors;
 @Service
 public class CatalogService {
 
-    private final HotSeatProperties properties;
+    private final RuntimeStrategyManager strategyManager;
     private final Map<String, CatalogReadStrategy> strategies;
 
-    public CatalogService(HotSeatProperties properties, List<CatalogReadStrategy> strategies) {
-        this.properties = properties;
+    public CatalogService(RuntimeStrategyManager strategyManager, List<CatalogReadStrategy> strategies) {
+        this.strategyManager = strategyManager;
         this.strategies = strategies.stream()
                 .collect(Collectors.toMap(CatalogReadStrategy::mode, Function.identity()));
     }
@@ -33,7 +33,7 @@ public class CatalogService {
     }
 
     private CatalogReadStrategy activeStrategy() {
-        String mode = properties.catalog().readMode();
+        String mode = strategyManager.catalogReadMode();
         CatalogReadStrategy strategy = strategies.get(mode);
         if (strategy == null) {
             throw new IllegalStateException("Unknown hotseat.catalog.read-mode: " + mode
