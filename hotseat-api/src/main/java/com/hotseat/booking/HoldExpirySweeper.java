@@ -1,5 +1,6 @@
 package com.hotseat.booking;
 
+import com.hotseat.catalog.CatalogCacheManager;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
@@ -27,10 +28,16 @@ public class HoldExpirySweeper {
     private static final Logger log = LoggerFactory.getLogger(HoldExpirySweeper.class);
 
     private final JdbcClient jdbcClient;
+    private final CatalogCacheManager catalogCacheManager;
     private final Counter expiredCounter;
 
-    public HoldExpirySweeper(JdbcClient jdbcClient, MeterRegistry meterRegistry) {
+    public HoldExpirySweeper(
+            JdbcClient jdbcClient,
+            MeterRegistry meterRegistry,
+            CatalogCacheManager catalogCacheManager
+    ) {
         this.jdbcClient = jdbcClient;
+        this.catalogCacheManager = catalogCacheManager;
         this.expiredCounter = Counter.builder("hotseat.sweeper.expired.total")
                 .description("Number of expired reservations released back to inventory")
                 .register(meterRegistry);
@@ -88,6 +95,7 @@ public class HoldExpirySweeper {
                         .update());
 
         expiredCounter.increment(expired.size());
+        qtyToRestoreByTier.keySet().forEach(catalogCacheManager::evictByTierId);
         log.info("HoldExpirySweeper expired {} reservations and restored stock across {} tier(s)",
                 expired.size(), qtyToRestoreByTier.size());
         return expired.size();

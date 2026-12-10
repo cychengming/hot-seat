@@ -90,4 +90,23 @@ Phase 1 drills (`load-tests/k6/`):
 Recorded baselines & A/B comparisons:
 - [benchmarks/phase-0-baseline.md](benchmarks/phase-0-baseline.md)
 - [benchmarks/phase-1-concurrency.md](benchmarks/phase-1-concurrency.md)
+- [benchmarks/phase-2-caching.md](benchmarks/phase-2-caching.md)
 - [benchmarks/history.jsonl](benchmarks/history.jsonl) (auto-recorded by the Lab Console)
+
+### 5. Phase 2: Redis Read Scaling, Stampede & Penetration Guards
+
+Start Redis + `redis_exporter` alongside the base stack:
+
+```powershell
+docker compose -f docker/docker-compose.redis.yml up -d --wait
+```
+
+Phase 2 toggles (in `Lab Console` or `POST /api/v1/admin/config`):
+- **Catalog reads:** `jdbc` vs `redis-aside` vs `redis-singleflight` (Stale-While-Revalidate + in-JVM singleflight + Redis mutex)
+- **Cache Penetration guard:** `negativeCacheEnabled=true/false` (`cacheTtlSeconds`, `negativeTtlSeconds`)
+- **Cache admin endpoints:** `GET /api/v1/admin/cache/stats` & `POST /api/v1/admin/cache/flush`
+
+Phase 2 drills (`load-tests/k6/`):
+- `phase2-presale-read-storm.js` — 1,500 RPS (95% read / 5% write) comparing `jdbc` vs `redis-aside` vs `redis-singleflight`
+- `phase2-cache-stampede.js` — 200 concurrent readers + 4 forced cache flushes (`126 -> 5` DB queries)
+- `phase2-cache-penetration.js` — 400 RPS of random missing event IDs (`5,743 -> 20` DB queries)

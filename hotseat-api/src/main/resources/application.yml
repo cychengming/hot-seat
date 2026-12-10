@@ -26,11 +26,19 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      timeout: 1500ms
 
 # Runtime Strategy Matrix (toggled across Phases 0-5 for A/B benchmarks)
 hotseat:
   catalog:
-    read-mode: ${HOTSEAT_CATALOG_READ_MODE:jdbc}
+    read-mode: ${HOTSEAT_CATALOG_READ_MODE:redis-singleflight}
+    cache-ttl-seconds: ${HOTSEAT_CATALOG_CACHE_TTL_SECONDS:10}
+    negative-ttl-seconds: ${HOTSEAT_CATALOG_NEGATIVE_TTL_SECONDS:30}
+    negative-cache-enabled: ${HOTSEAT_CATALOG_NEGATIVE_CACHE_ENABLED:true}
   booking:
     strategy: ${HOTSEAT_BOOKING_STRATEGY:jdbc-atomic-update}
     tx-boundary: ${HOTSEAT_BOOKING_TX_BOUNDARY:split-tx-with-hold}
@@ -43,7 +51,7 @@ hotseat:
     connect-timeout-ms: 2000
     read-timeout-ms: ${HOTSEAT_PAYMENT_READ_TIMEOUT_MS:5000}
   lab:
-    phase-tag: ${HOTSEAT_PHASE_TAG:phase-1}
+    phase-tag: ${HOTSEAT_PHASE_TAG:phase-2}
     k6-image: ${HOTSEAT_LAB_K6_IMAGE:grafana/k6:0.54.0}
     k6-scripts-dir: ${HOTSEAT_LAB_K6_SCRIPTS_DIR:}
     benchmarks-dir: ${HOTSEAT_LAB_BENCHMARKS_DIR:}

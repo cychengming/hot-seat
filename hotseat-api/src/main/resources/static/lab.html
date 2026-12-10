@@ -426,6 +426,7 @@
           <div class="muted">Switch catalog read mode, booking lock strategy, transaction boundary, or hold TTL live without restarting the JVM</div>
         </div>
         <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="flushCache()">Flush Cache</button>
           <button class="btn" onclick="sweepExpiredHolds()">Sweep Expired Holds</button>
           <button class="btn btn-primary" onclick="applyRuntimeStrategy()">Apply Strategy</button>
         </div>
@@ -437,7 +438,17 @@
             <option value="jpa-naive">jpa-naive (N+1)</option>
             <option value="jpa-fetch-join">jpa-fetch-join</option>
             <option value="jdbc">jdbc (single query)</option>
+            <option value="redis-aside">redis-aside</option>
+            <option value="redis-singleflight">redis-singleflight</option>
           </select>
+        </label>
+        <label>
+          Cache TTL (s):
+          <input type="number" id="inpCacheTtl" value="10" min="1" max="3600" style="width:68px;" />
+        </label>
+        <label style="cursor:pointer;">
+          <input type="checkbox" id="chkNegCache" checked />
+          Negative Cache
         </label>
         <label>
           Booking Strategy:
@@ -741,8 +752,9 @@
     function renderConfig(cfg) {
       const el = document.getElementById('strategyPills');
       el.innerHTML = [
-        `phase=${cfg.phaseTag || 'phase-1'}`,
+        `phase=${cfg.phaseTag || 'phase-2'}`,
         `catalog=${cfg.catalogReadMode}`,
+        `negCache=${cfg.negativeCacheEnabled !== false}`,
         `booking=${cfg.bookingStrategy}`,
         `tx=${cfg.txBoundary}`,
         `vthreads=${cfg.virtualThreads}`,
@@ -752,15 +764,21 @@
       const selBook = document.getElementById('selBookingStrategy');
       const selTx = document.getElementById('selTxBoundary');
       const inpTtl = document.getElementById('inpHoldTtl');
+      const inpCacheTtl = document.getElementById('inpCacheTtl');
+      const chkNeg = document.getElementById('chkNegCache');
       if (selCat && cfg.catalogReadMode) selCat.value = cfg.catalogReadMode;
       if (selBook && cfg.bookingStrategy) selBook.value = cfg.bookingStrategy;
       if (selTx && cfg.txBoundary) selTx.value = cfg.txBoundary;
       if (inpTtl && cfg.holdTtlSeconds) inpTtl.value = cfg.holdTtlSeconds;
+      if (inpCacheTtl && cfg.cacheTtlSeconds) inpCacheTtl.value = cfg.cacheTtlSeconds;
+      if (chkNeg && cfg.negativeCacheEnabled !== undefined) chkNeg.checked = Boolean(cfg.negativeCacheEnabled);
     }
 
     async function applyRuntimeStrategy() {
       const payload = {
         catalogReadMode: document.getElementById('selCatalogMode').value,
+        cacheTtlSeconds: parseInt(document.getElementById('inpCacheTtl').value, 10) || 10,
+        negativeCacheEnabled: document.getElementById('chkNegCache').checked,
         bookingStrategy: document.getElementById('selBookingStrategy').value,
         txBoundary: document.getElementById('selTxBoundary').value,
         holdTtlSeconds: parseInt(document.getElementById('inpHoldTtl').value, 10) || 300,
@@ -776,6 +794,17 @@
         setTimeout(() => { msg.textContent = ''; }, 2000);
       } catch (e) {
         alert('Failed to update strategy: ' + e.message);
+      }
+    }
+
+    async function flushCache() {
+      const msg = document.getElementById('strategySaveMsg');
+      try {
+        const res = await api('/api/v1/admin/cache/flush', { method: 'POST' });
+        msg.textContent = `Flushed ${res.evictedKeys} cache key(s)`;
+        setTimeout(() => { msg.textContent = ''; }, 3000);
+      } catch (e) {
+        alert('Cache flush failed: ' + e.message);
       }
     }
 

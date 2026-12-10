@@ -131,6 +131,61 @@
           "refId": "A"
         }
       ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "id": 7,
+      "title": "Catalog Cache — Hits / Misses / DB Loads / Singleflight Coalesced",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "rate(hotseat_cache_hits_total{application=\"hotseat-api\"}[15s])",
+          "legendFormat": "cache hits/s",
+          "refId": "A"
+        },
+        {
+          "expr": "rate(hotseat_cache_negative_hits_total{application=\"hotseat-api\"}[15s])",
+          "legendFormat": "negative hits/s",
+          "refId": "B"
+        },
+        {
+          "expr": "rate(hotseat_cache_misses_total{application=\"hotseat-api\"}[15s])",
+          "legendFormat": "cache misses/s",
+          "refId": "C"
+        },
+        {
+          "expr": "rate(hotseat_cache_db_loads_total{application=\"hotseat-api\"}[15s])",
+          "legendFormat": "postgres DB loads/s",
+          "refId": "D"
+        },
+        {
+          "expr": "rate(hotseat_cache_singleflight_coalesced_total{application=\"hotseat-api\"}[15s])",
+          "legendFormat": "singleflight coalesced/s",
+          "refId": "E"
+        }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "id": 8,
+      "title": "Redis Commands/s & Connected Clients",
+      "type": "timeseries",
+      "targets": [
+        {
+          "expr": "rate(redis_commands_processed_total[15s])",
+          "legendFormat": "redis cmds/s",
+          "refId": "A"
+        },
+        {
+          "expr": "redis_connected_clients",
+          "legendFormat": "connected clients",
+          "refId": "B"
+        }
+      ]
     }
   ],
   "refresh": "5s",
@@ -140,5 +195,5 @@
   "time": { "from": "now-15m", "to": "now" },
   "title": "HotSeat — Observability & Bottlenecks",
   "uid": "hotseat-overview",
-  "version": 1
+  "version": 2
 }

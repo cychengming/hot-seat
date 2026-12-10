@@ -1,6 +1,7 @@
 package com.hotseat.admin;
 
 import com.hotseat.booking.HoldExpirySweeper;
+import com.hotseat.catalog.CatalogCacheManager;
 import com.hotseat.config.RuntimeStrategyManager;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
@@ -19,7 +20,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/admin")
-@Tag(name = "4. Admin & Scenario Control", description = "Inspect/switch runtime strategy toggles, sweep expired holds, and reset scenario inventory")
+@Tag(name = "4. Admin & Scenario Control", description = "Inspect/switch runtime strategy toggles, manage Redis cache, sweep expired holds, and reset scenario inventory")
 public class AdminScenarioController {
 
     public static final UUID FLASH_SALE_TIER_ID = UUID.fromString("10000000-0000-0000-0000-000000000001");
@@ -27,15 +28,18 @@ public class AdminScenarioController {
     private final JdbcClient jdbcClient;
     private final RuntimeStrategyManager strategyManager;
     private final HoldExpirySweeper holdExpirySweeper;
+    private final CatalogCacheManager catalogCacheManager;
 
     public AdminScenarioController(
             JdbcClient jdbcClient,
             RuntimeStrategyManager strategyManager,
-            HoldExpirySweeper holdExpirySweeper
+            HoldExpirySweeper holdExpirySweeper,
+            CatalogCacheManager catalogCacheManager
     ) {
         this.jdbcClient = jdbcClient;
         this.strategyManager = strategyManager;
         this.holdExpirySweeper = holdExpirySweeper;
+        this.catalogCacheManager = catalogCacheManager;
     }
 
     @GetMapping("/config")
@@ -50,11 +54,25 @@ public class AdminScenarioController {
                     request.catalogReadMode(),
                     request.bookingStrategy(),
                     request.txBoundary(),
-                    request.holdTtlSeconds()
+                    request.holdTtlSeconds(),
+                    request.cacheTtlSeconds(),
+                    request.negativeTtlSeconds(),
+                    request.negativeCacheEnabled()
             );
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage(), ex);
         }
+    }
+
+    @GetMapping("/cache/stats")
+    public Map<String, Object> cacheStats() {
+        return catalogCacheManager.stats();
+    }
+
+    @PostMapping("/cache/flush")
+    public Map<String, Object> flushCache() {
+        long evicted = catalogCacheManager.evictAll();
+        return Map.of("evictedKeys", evicted);
     }
 
     @PostMapping("/sweep-expired")
@@ -83,6 +101,8 @@ public class AdminScenarioController {
                 .param("tierId", FLASH_SALE_TIER_ID)
                 .update();
 
+        catalogCacheManager.evictAll();
+
         return Map.of(
                 "status", "RESET_OK",
                 "flashTierId", FLASH_SALE_TIER_ID,
@@ -94,7 +114,10 @@ public class AdminScenarioController {
             String catalogReadMode,
             String bookingStrategy,
             String txBoundary,
-            Long holdTtlSeconds
+            Long holdTtlSeconds,
+            Long cacheTtlSeconds,
+            Long negativeTtlSeconds,
+            Boolean negativeCacheEnabled
     ) {
     }
 }

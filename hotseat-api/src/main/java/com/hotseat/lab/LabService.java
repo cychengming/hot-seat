@@ -89,6 +89,24 @@ public class LabService {
                     "Phase 1",
                     "40 VUs send duplicate holds & retry timed-out checkouts with identical Idempotency-Keys (0 double charges, 0 orphaned charges).",
                     false
+            ),
+            "phase2-presale-read-storm.js", new DrillMeta(
+                    "Drill 6: Pre-Sale Read Storm (1,500 RPS, 95% Read)",
+                    "Phase 2",
+                    "Ramps to 1,500 RPS (50% full catalog browse, 45% event detail, 5% writes) to compare jdbc vs redis-aside vs redis-singleflight.",
+                    false
+            ),
+            "phase2-cache-stampede.js", new DrillMeta(
+                    "Drill 7: Cache Stampede (200 VUs + Periodic Flush)",
+                    "Phase 2",
+                    "200 concurrent readers hammer the hot event while cache flushes every 3s — compares redis-aside DB spikes vs redis-singleflight coalescing.",
+                    false
+            ),
+            "phase2-cache-penetration.js", new DrillMeta(
+                    "Drill 8: Cache Penetration (400 RPS Bogus IDs)",
+                    "Phase 2",
+                    "400 RPS of random non-existent eventIds (404) — compares negative-cache OFF vs ON to guard PostgreSQL.",
+                    false
             )
     );
 

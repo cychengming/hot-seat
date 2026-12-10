@@ -2,6 +2,7 @@ package com.hotseat.booking;
 
 import com.hotseat.booking.BookingModels.CreateReservationRequest;
 import com.hotseat.booking.BookingModels.ReservationResponse;
+import com.hotseat.catalog.CatalogCacheManager;
 import com.hotseat.config.NotFoundException;
 import com.hotseat.config.RuntimeStrategyManager;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,18 +23,21 @@ public class BookingService {
     private final Map<String, BookingStrategy> strategies;
     private final JdbcClient jdbcClient;
     private final IdempotencyService idempotencyService;
+    private final CatalogCacheManager catalogCacheManager;
 
     public BookingService(
             RuntimeStrategyManager strategyManager,
             List<BookingStrategy> strategies,
             JdbcClient jdbcClient,
-            IdempotencyService idempotencyService
+            IdempotencyService idempotencyService,
+            CatalogCacheManager catalogCacheManager
     ) {
         this.strategyManager = strategyManager;
         this.strategies = strategies.stream()
                 .collect(Collectors.toMap(BookingStrategy::strategyName, Function.identity()));
         this.jdbcClient = jdbcClient;
         this.idempotencyService = idempotencyService;
+        this.catalogCacheManager = catalogCacheManager;
     }
 
     public static String canonicalReservePayload(CreateReservationRequest request) {
@@ -61,7 +65,9 @@ public class BookingService {
             }
 
             try {
-                return strategy.reserve(request, idempotencyKey);
+                ReservationResponse created = strategy.reserve(request, idempotencyKey);
+                catalogCacheManager.evictByTierId(request.tierId());
+                return created;
             } catch (DataIntegrityViolationException dupEx) {
                 // Concurrent duplicate retry with the exact same (user_id, idempotency_key)
                 Optional<ReservationResponse> concurrentReplay = idempotencyService.findReplay(
@@ -74,7 +80,9 @@ public class BookingService {
             }
         }
 
-        return strategy.reserve(request, idempotencyKey);
+        ReservationResponse created = strategy.reserve(request, idempotencyKey);
+        catalogCacheManager.evictByTierId(request.tierId());
+        return created;
     }
 
     public ReservationResponse getReservation(UUID reservationId) {

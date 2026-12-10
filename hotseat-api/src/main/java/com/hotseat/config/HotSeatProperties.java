@@ -10,7 +10,12 @@ public record HotSeatProperties(
         Payment payment,
         Lab lab
 ) {
-    public record Catalog(String readMode) {
+    public record Catalog(
+            String readMode,
+            long cacheTtlSeconds,
+            long negativeTtlSeconds,
+            boolean negativeCacheEnabled
+    ) {
     }
 
     public record Booking(

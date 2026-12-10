@@ -3,6 +3,7 @@ package com.hotseat.payment;
 import com.hotseat.booking.BookingModels.ReservationResponse;
 import com.hotseat.booking.IdempotencyService;
 import com.hotseat.booking.ReservationStatus;
+import com.hotseat.catalog.CatalogCacheManager;
 import com.hotseat.config.NotFoundException;
 import com.hotseat.config.RuntimeStrategyManager;
 import org.slf4j.Logger;
@@ -33,6 +34,7 @@ public class CheckoutService {
     private final PaymentClient paymentClient;
     private final RuntimeStrategyManager strategyManager;
     private final IdempotencyService idempotencyService;
+    private final CatalogCacheManager catalogCacheManager;
     private final TransactionTemplate txTemplate;
 
     public CheckoutService(
@@ -40,12 +42,14 @@ public class CheckoutService {
             PaymentClient paymentClient,
             RuntimeStrategyManager strategyManager,
             IdempotencyService idempotencyService,
+            CatalogCacheManager catalogCacheManager,
             PlatformTransactionManager txManager
     ) {
         this.jdbcClient = jdbcClient;
         this.paymentClient = paymentClient;
         this.strategyManager = strategyManager;
         this.idempotencyService = idempotencyService;
+        this.catalogCacheManager = catalogCacheManager;
         this.txTemplate = new TransactionTemplate(txManager);
     }
 
@@ -167,6 +171,7 @@ public class CheckoutService {
                         .param("qty", row.quantity())
                         .param("tierId", row.tierId())
                         .update();
+                catalogCacheManager.evictByTierId(row.tierId());
                 return PrepareResult.expired();
             }
 
@@ -303,6 +308,7 @@ public class CheckoutService {
                     .param("qty", locked.quantity())
                     .param("tierId", locked.tierId())
                     .update();
+            catalogCacheManager.evictByTierId(locked.tierId());
         }
     }
 
